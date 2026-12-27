@@ -1,3 +1,5 @@
+## [12.0.0](https://github.com/nfroidure/pg-service/compare/v11.0.1...v12.0.0) (2026-12-27)
+
 ## [11.0.1](github.com/nfroidure/postgresql-service/compare/v11.0.0...v11.0.1) (2026-04-17)
 
 # [11.0.0](github.com/nfroidure/postgresql-service/compare/v10.1.0...v11.0.0) (2026-04-07)
