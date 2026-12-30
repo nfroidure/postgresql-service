@@ -9,7 +9,7 @@ import {
 import { pickYErrorWithCode, YError } from 'yerror';
 import pgConnectionString from 'pg-connection-string';
 import pg, { type QueryResultRow } from 'pg';
-import { type PoolConfig, type QueryResult, type DatabaseError } from 'pg';
+import { type PoolConfig, type QueryResult } from 'pg';
 import { noop } from 'common-services/libs/utils.js';
 import { type LogService } from 'common-services/services/log.js';
 import { type PGServiceYErrorRegistry } from '../libs/errors.js';
@@ -215,26 +215,24 @@ async function initPGService<
     [K in keyof T]: PGQuery;
   }): Promise<{ [K in keyof T]: QueryResult<T[K]> }> {
     const client = await pool.connect();
-    let results: QueryResult<T>[];
+    const results: QueryResult<T>[] = [];
 
     try {
-      results = await Promise.all(
-        queries.map(async (query: PGQuery, index: number) => {
-          try {
-            return await client.query<T>(query);
-          } catch (err) {
-            throw castPGQueryError(
-              err as DatabaseError,
-              query.text,
-              query.values,
-              index,
-            );
-          }
-        }),
-      );
+      for (const query of queries) {
+        try {
+          results.push(await client.query<T>(query));
+        } catch (err) {
+          throw castPGQueryError(
+            err,
+            query.text,
+            query.values,
+            queries.indexOf(query),
+          );
+        }
+      }
     } catch (err) {
-      const queryError = pickYErrorWithCode(err as Error, 'E_PG_QUERY');
-      const castedError = YError.cast(err as Error, 'E_PG_QUERIES', [
+      const queryError = pickYErrorWithCode(err, 'E_PG_QUERY');
+      const castedError = YError.cast(err, 'E_PG_QUERIES', [
         queries.map((query: PGQuery) => query.text),
         queries.map((query: PGQuery) => query.values),
         queryError?.debug[2],
@@ -265,22 +263,23 @@ async function initPGService<
 
     try {
       await client.query('BEGIN');
+
       try {
-        for (let index = 0; index < queries.length; index++) {
+        for (const query of queries) {
           try {
-            results[index] = await client.query<T>(queries[index]);
+            results.push(await client.query<T>(query));
           } catch (err) {
             throw castPGQueryError(
-              err as DatabaseError,
-              queries[index].text,
-              queries[index].values,
-              index,
+              err,
+              query.text,
+              query.values,
+              queries.indexOf(query),
             );
           }
         }
       } catch (err) {
-        const queryError = pickYErrorWithCode(err as Error, 'E_PG_QUERY');
-        const castedError = YError.cast(err as Error, 'E_PG_TRANSACTION', [
+        const queryError = pickYErrorWithCode(err, 'E_PG_QUERY');
+        const castedError = YError.cast(err, 'E_PG_TRANSACTION', [
           queries.map((query: PGQuery) => query.text),
           queries.map((query: PGQuery) => query.values),
           queryError?.debug[2],
@@ -289,6 +288,7 @@ async function initPGService<
         await client.query('ROLLBACK');
         throw castedError;
       }
+
       await client.query('COMMIT');
     } finally {
       client.release();

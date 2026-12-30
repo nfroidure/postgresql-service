@@ -1,6 +1,6 @@
 import { YError } from 'yerror';
 import { type SQLValue } from './types.js';
-import { type DatabaseError } from 'pg';
+import { DatabaseError } from 'pg';
 
 export type PGQueryDebugValues = [
   query: string,
@@ -45,11 +45,15 @@ This service also convert `pg` errors into `yerror` ones which taste
  better imo.
 */
 export function castPGQueryError(
-  err: DatabaseError,
+  err: unknown,
   query: string,
   args: unknown[],
   index: number,
 ) {
+  if (!(err instanceof DatabaseError)) {
+    return YError.wrap(err);
+  }
+
   return YError.wrap(err, 'E_PG_QUERY', [
     query,
     args,
