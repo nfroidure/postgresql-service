@@ -6,7 +6,7 @@ import {
   type Service,
   type ProviderProperties,
 } from 'knifecycle/util.js';
-import { pickYErrorWithCode, YError } from 'yerror';
+import { pickYErrorWithCode, printStackTrace, YError } from 'yerror';
 import pgConnectionString from 'pg-connection-string';
 import pg, { type QueryResultRow } from 'pg';
 import { type PoolConfig, type QueryResult } from 'pg';
@@ -166,13 +166,15 @@ async function initPGService<
     queries,
     transaction,
   };
-  const errorPromise = new Promise<void>((resolve, reject) => {
-    pool.once('error', (err) => {
-      const castedError = YError.wrap(err);
-      log('error', 'Got a PG error:', castedError.stack as string);
-      reject(castedError);
-    });
+  const { promise: errorPromise, reject } = Promise.withResolvers<undefined>();
+
+  pool.once('error', (err) => {
+    const wrappedError = YError.wrap(err);
+
+    log('error', '💥 - Got a PG error:', printStackTrace(wrappedError));
+    reject(wrappedError);
   });
+
   log('warning', '🐘 - Initializing PG service...');
 
   return {
@@ -232,13 +234,13 @@ async function initPGService<
       }
     } catch (err) {
       const queryError = pickYErrorWithCode(err, 'E_PG_QUERY');
-      const castedError = YError.cast(err, 'E_PG_QUERIES', [
+      const wrappedError = YError.wrap(err, 'E_PG_QUERIES', [
         queries.map((query: PGQuery) => query.text),
         queries.map((query: PGQuery) => query.values),
         queryError?.debug[2],
       ]);
 
-      throw castedError;
+      throw wrappedError;
     } finally {
       client.release();
     }
@@ -279,14 +281,14 @@ async function initPGService<
         }
       } catch (err) {
         const queryError = pickYErrorWithCode(err, 'E_PG_QUERY');
-        const castedError = YError.cast(err, 'E_PG_TRANSACTION', [
+        const wrappedError = YError.wrap(err, 'E_PG_TRANSACTION', [
           queries.map((query: PGQuery) => query.text),
           queries.map((query: PGQuery) => query.values),
           queryError?.debug[2],
         ]);
 
         await client.query('ROLLBACK');
-        throw castedError;
+        throw wrappedError;
       }
 
       await client.query('COMMIT');
