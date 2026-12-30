@@ -1,3 +1,9 @@
+## [12.0.1](https://github.com/nfroidure/pg-service/compare/v12.0.0...v12.0.1) (2026-12-30)
+
+### Bug Fixes
+
+* deprecation warning ([292c328](https://github.com/nfroidure/pg-service/commit/292c32846a3d162b9bb3263706b7325e2c07da60))
+
 ## [12.0.0](https://github.com/nfroidure/pg-service/compare/v11.0.1...v12.0.0) (2026-12-27)
 
 ## [11.0.1](github.com/nfroidure/postgresql-service/compare/v11.0.0...v11.0.1) (2026-04-17)
